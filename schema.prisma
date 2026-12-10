@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Status {
+  WAITING
+  SERVING
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+enum NoticeStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Receptionist {
+  id           String @id @default(cuid())
+  name         String
+  email        String @unique
+  passwordHash String
+  role         String @default("ADMIN")
+}
+
+model Doctor {
+  id           String @id @default(cuid())
+  name         String
+  specialty    String?
+  active       Boolean @default(true)
+  appointments Appointment[]
+}
+
+model Patient {
+  id           String @id @default(cuid())
+  name         String
+  phone        String
+  appointments Appointment[]
+  createdAt    DateTime @default(now())
+}
+
+model Appointment {
+  id              String @id @default(cuid())
+  patientId       String
+  doctorId        String
+  tokenNumber     String
+  tokenSequence   Int
+  appointmentDate DateTime
+  appointmentType String
+  reason          String?
+  status          Status @default(WAITING)
+  idempotencyKey  String @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  patient         Patient @relation(fields: [patientId], references: [id])
+  doctor          Doctor @relation(fields: [doctorId], references: [id])
+  notification    Notification?
+  @@unique([doctorId, appointmentDate, tokenSequence])
+  @@index([doctorId, appointmentDate, status])
+}
+
+model DailyCounter {
+  id              String @id @default(cuid())
+  doctorId        String
+  appointmentDate DateTime
+  value           Int @default(0)
+  @@unique([doctorId, appointmentDate])
+}
+
+model Notification {
+  id            String @id @default(cuid())
+  appointmentId String @unique
+  status        NoticeStatus @default(PENDING)
+  providerId    String?
+  error         String?
+  attempts      Int @default(0)
+  sentAt        DateTime?
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+}
+
+model QueueHistory {
+  id            String @id @default(cuid())
+  appointmentId String
+  action        String
+  actor         String
+  createdAt     DateTime @default(now())
+}
+
+model ClinicSettings {
+  id                 String @id @default("default")
+  clinicName         String @default("Smart Clinic")
+  clinicAddress      String?
+  dailyTokenLimit    Int @default(100)
+  averageConsultMins Int @default(10)
+  receptionistPhone  String?
+  updatedAt          DateTime @updatedAt
+}
